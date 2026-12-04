@@ -4,6 +4,8 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var STORE_KEY = 'xuexi_workbench_v1';
+  var BACKUP_KEY = 'xuexi_workbench_v1_backup';
+  var PENDING_KEY = 'xuexi_workbench_pending';
   var BANK = window.QUESTION_BANK || [];
   var SETS = window.SETS || [];
   var REWARDS = window.REWARDS || [];
@@ -16,6 +18,9 @@
   var cloudTimer = null;
   var cloudSaving = false;
   var cloudSuppress = false;
+  var cloudRev = 0;
+  var pushedRev = 0;
+  var cloudFailCount = 0;
 
   var SUBJECTS = {
     math: { name: '数学', icon: '🧮', color: 'math' },
@@ -87,21 +92,56 @@
     };
   }
   function load() {
+    var s = null;
     try {
       var raw = localStorage.getItem(STORE_KEY);
-      if (!raw) return defaultState();
-      var s = JSON.parse(raw);
-      var d = defaultState();
-      for (var k in d) if (!Object.prototype.hasOwnProperty.call(s, k)) s[k] = d[k];
-      for (var k2 in d.pet) if (!Object.prototype.hasOwnProperty.call(s.pet, k2)) s.pet[k2] = d.pet[k2];
-      return s;
-    } catch (e) { return defaultState(); }
+      if (raw) s = JSON.parse(raw);
+    } catch (e) {}
+    if (!s || typeof s !== 'object') {
+      try {
+        var bk = localStorage.getItem(BACKUP_KEY);
+        if (bk) s = JSON.parse(bk);
+      } catch (e2) {}
+    }
+    if (!s || typeof s !== 'object') return defaultState();
+    var d = defaultState();
+    for (var k in d) if (!Object.prototype.hasOwnProperty.call(s, k)) s[k] = d[k];
+    if (!s.pet || typeof s.pet !== 'object') s.pet = d.pet;
+    for (var k2 in d.pet) if (!Object.prototype.hasOwnProperty.call(s.pet, k2)) s.pet[k2] = d.pet[k2];
+    return s;
   }
+
+  // 同步双写主键 + 备份：关机/强制退出时进度不会丢
+  function flushLocal() {
+    try {
+      var json = JSON.stringify(state);
+      localStorage.setItem(STORE_KEY, json);
+      localStorage.setItem(BACKUP_KEY, json);
+      return true;
+    } catch (e) {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e2) {}
+      return false;
+    }
+  }
+  function markPending() {
+    try { localStorage.setItem(PENDING_KEY, '1'); } catch (e) {}
+  }
+  function clearPending() {
+    try { localStorage.removeItem(PENDING_KEY); } catch (e) {}
+  }
+  function isPending() {
+    try { return localStorage.getItem(PENDING_KEY) === '1'; } catch (e) { return false; }
+  }
+
   function save() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { toast('本地保存失败，请检查浏览器存储权限', 'warn'); }
+    if (!flushLocal()) toast('本地保存失败，请检查浏览器存储权限', 'warn');
+    cloudRev++;
+    if (cloud && cloudUser) markPending();
     scheduleCloudSave();
   }
   var state = load();
+  // 若主存储损坏、刚从备份恢复，立即写回主键，避免下次仍读损坏数据
+  flushLocal();
   var currentView = 'dashboard';
   var currentTab = {};
   var wrongFilter = 'all';
@@ -162,7 +202,8 @@
   function scheduleCloudSave() {
     if (!cloud || !cloudUser || cloudSuppress) return;
     clearTimeout(cloudTimer);
-    cloudTimer = setTimeout(function () { pushCloud(); }, 900);
+    var delay = cloudFailCount > 0 ? Math.min(30000, 1000 * Math.pow(2, cloudFailCount)) : 900;
+    cloudTimer = setTimeout(function () { cloudTimer = null; pushCloud(); }, delay);
   }
 
   function normalizeState(s) {
@@ -177,22 +218,32 @@
   async function pushCloud() {
     if (!cloud || !cloudUser || cloudSaving) return;
     cloudSaving = true;
+    var rev = cloudRev;
     updateSyncUI('同步中…');
     try {
       var payload = JSON.parse(JSON.stringify(state));
       payload.updatedAt = Date.now();
       state.updatedAt = payload.updatedAt;
+      flushLocal();
       var res = await cloud.database.from('learning_progress').upsert({
         state: payload,
         updated_at: new Date(payload.updatedAt).toISOString()
       }, { onConflict: 'owner_id' });
       if (res.error) throw res.error;
+      cloudFailCount = 0;
+      pushedRev = rev;
+      // 只有推送期间没有新改动时才清除待同步标记，否则保留并继续推送
+      if (cloudRev === rev) clearPending();
       updateSyncUI('已同步');
     } catch (e) {
-      updateSyncUI('同步失败');
-      toast('云同步失败，稍后会自动重试', 'warn');
+      // 失败或关机中断：保留待同步标记，下次打开自动补传
+      markPending();
+      cloudFailCount++;
+      updateSyncUI('待同步');
+      toast('进度已存本机，联网后自动补传', 'warn');
     } finally {
       cloudSaving = false;
+      if (isPending() && cloudRev > pushedRev) scheduleCloudSave();
     }
   }
 
@@ -212,19 +263,34 @@
       if (remoteTime > localTime) {
         state = normalizeState(JSON.parse(JSON.stringify(row.state || {})));
         state.updatedAt = remoteTime;
+        clearPending();
+        cloudFailCount = 0;
         cloudSuppress = true;
-        try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e2) {}
+        flushLocal();
         cloudSuppress = false;
         renderChrome();
         renderView();
         toast('已同步云端最新进度', 'good');
-      } else if (localTime > remoteTime) {
+      } else if (localTime > remoteTime || isPending()) {
         await pushCloud();
       }
       updateSyncUI('已同步');
     } catch (e) {
       updateSyncUI('同步失败');
       toast('读取云端进度失败，当前使用本机进度', 'warn');
+    }
+  }
+
+  // 登录成功后：若上次退出/关机中断了云端同步，先补传本机进度，再拉取最新
+  function onCloudUserReady(user) {
+    if (!user) return;
+    if (cloudUser && cloudUser.id === user.id) return;
+    cloudUser = user;
+    updateSyncUI('已同步');
+    if (isPending()) {
+      pushCloud().then(function () { pullCloud(); });
+    } else {
+      pullCloud();
     }
   }
 
@@ -303,20 +369,19 @@
         startWorkBuddyLogin();
       }
     });
+    // 退出/切后台/关机：先无条件同步落盘，再尽力把未同步进度推到云端。
+    // 即便异步请求被系统中断，待同步标记仍在，下次打开会自动补传。
+    function flushAndTryPush() {
+      flushLocal();
+      if (!cloud || !cloudUser || !isPending()) return;
+      if (cloudTimer) { clearTimeout(cloudTimer); cloudTimer = null; }
+      pushCloud();
+    }
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'hidden' && cloudTimer) {
-        clearTimeout(cloudTimer);
-        cloudTimer = null;
-        pushCloud();
-      }
+      if (document.visibilityState === 'hidden') flushAndTryPush();
     });
-    window.addEventListener('pagehide', function () {
-      if (cloudTimer) {
-        clearTimeout(cloudTimer);
-        cloudTimer = null;
-        pushCloud();
-      }
-    });
+    window.addEventListener('pagehide', flushAndTryPush);
+    window.addEventListener('beforeunload', flushAndTryPush);
   }
 
   /* ---------- 题库查询 ---------- */
@@ -906,9 +971,7 @@
 
   authReady.then(function (session) {
     if (session && session.user) {
-      cloudUser = session.user;
-      updateSyncUI('已同步');
-      pullCloud();
+      onCloudUserReady(session.user);
     } else {
       cloudUser = null;
       updateSyncUI();
@@ -921,9 +984,7 @@
         cloudUser = null;
         updateSyncUI();
       } else if (session && session.user && !cloudUser) {
-        cloudUser = session.user;
-        updateSyncUI('已同步');
-        pullCloud();
+        onCloudUserReady(session.user);
       }
     });
   }
