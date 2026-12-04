@@ -10,6 +10,13 @@
   var PET_FOODS = window.PET_FOODS || [];
   var PROMPTS = window.COMPOSITION_PROMPTS || [];
 
+  /* ---------- 云同步 ---------- */
+  var cloud = null;
+  var cloudUser = null;
+  var cloudTimer = null;
+  var cloudSaving = false;
+  var cloudSuppress = false;
+
   var SUBJECTS = {
     math: { name: '数学', icon: '🧮', color: 'math' },
     chinese: { name: '语文', icon: '📖', color: 'chinese' },
@@ -75,7 +82,8 @@
       daily: {}, streak: 0, lastCheck: '',
       pet: { name: '小豆', exp: 0, hunger: 60, happiness: 70, logs: [] },
       progress: {}, essays: {},
-      settings: {}
+      settings: {},
+      updatedAt: 0
     };
   }
   function load() {
@@ -91,6 +99,7 @@
   }
   function save() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { toast('本地保存失败，请检查浏览器存储权限', 'warn'); }
+    scheduleCloudSave();
   }
   var state = load();
   var currentView = 'dashboard';
@@ -115,6 +124,199 @@
     $('toastWrap').appendChild(el);
     setTimeout(function () { el.style.opacity = '0'; el.style.transform = 'translateX(20px)'; }, 2200);
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2600);
+  }
+
+  /* ---------- 云同步实现 ---------- */
+  function initCloud() {
+    var cfg = window.WORKBUDDY_CLOUD_CONFIG;
+    if (!window.WorkBuddyCloud || !cfg) return false;
+    try {
+      cloud = window.WorkBuddyCloud.createWorkBuddyCloud({
+        endpoint: cfg.endpoint,
+        oauthRelayBaseUrl: cfg.oauthRelayBaseUrl,
+        publishableKey: cfg.publishableKey
+      });
+      return true;
+    } catch (e) {
+      cloud = null;
+      return false;
+    }
+  }
+
+  function updateSyncUI(text) {
+    var btn = $('syncBtn');
+    var foot = $('syncFoot');
+    if (!btn) return;
+    var label = text;
+    if (!label) {
+      if (!cloud) label = '云端不可用';
+      else if (cloudUser) label = '已同步';
+      else label = '登录';
+    }
+    btn.textContent = label;
+    if (btn.classList) btn.classList.toggle('synced', !!cloudUser);
+    btn.title = cloudUser ? '点击可退出云同步登录' : '使用 WorkBuddy 账号登录并同步进度';
+    if (foot) foot.textContent = cloudUser ? '进度已开启云同步' : '登录后可跨设备同步';
+  }
+
+  function scheduleCloudSave() {
+    if (!cloud || !cloudUser || cloudSuppress) return;
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(function () { pushCloud(); }, 900);
+  }
+
+  function normalizeState(s) {
+    var d = defaultState();
+    if (!s || typeof s !== 'object') return d;
+    for (var k in d) if (!Object.prototype.hasOwnProperty.call(s, k)) s[k] = d[k];
+    if (!s.pet || typeof s.pet !== 'object') s.pet = d.pet;
+    for (var k2 in d.pet) if (!Object.prototype.hasOwnProperty.call(s.pet, k2)) s.pet[k2] = d.pet[k2];
+    return s;
+  }
+
+  async function pushCloud() {
+    if (!cloud || !cloudUser || cloudSaving) return;
+    cloudSaving = true;
+    updateSyncUI('同步中…');
+    try {
+      var payload = JSON.parse(JSON.stringify(state));
+      payload.updatedAt = Date.now();
+      state.updatedAt = payload.updatedAt;
+      var res = await cloud.database.from('learning_progress').upsert({
+        state: payload,
+        updated_at: new Date(payload.updatedAt).toISOString()
+      }, { onConflict: 'owner_id' });
+      if (res.error) throw res.error;
+      updateSyncUI('已同步');
+    } catch (e) {
+      updateSyncUI('同步失败');
+      toast('云同步失败，稍后会自动重试', 'warn');
+    } finally {
+      cloudSaving = false;
+    }
+  }
+
+  async function pullCloud() {
+    if (!cloud || !cloudUser) return;
+    updateSyncUI('同步中…');
+    try {
+      var res = await cloud.database.from('learning_progress').select('state, updated_at').maybeSingle();
+      if (res.error) throw res.error;
+      var row = res.data;
+      if (!row) {
+        await pushCloud();
+        return;
+      }
+      var remoteTime = row.updated_at ? new Date(row.updated_at).getTime() : 0;
+      var localTime = state.updatedAt || 0;
+      if (remoteTime > localTime) {
+        state = normalizeState(JSON.parse(JSON.stringify(row.state || {})));
+        state.updatedAt = remoteTime;
+        cloudSuppress = true;
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e2) {}
+        cloudSuppress = false;
+        renderChrome();
+        renderView();
+        toast('已同步云端最新进度', 'good');
+      } else if (localTime > remoteTime) {
+        await pushCloud();
+      }
+      updateSyncUI('已同步');
+    } catch (e) {
+      updateSyncUI('同步失败');
+      toast('读取云端进度失败，当前使用本机进度', 'warn');
+    }
+  }
+
+  async function restoreAuth() {
+    if (!cloud) return null;
+    try {
+      var url = new URL(location.href);
+      if (!url.searchParams.has('code') && !url.searchParams.has('error')) {
+        var s = await cloud.auth.getSession();
+        return s.error ? null : (s.data || null);
+      }
+      var provider = url.searchParams.get('provider');
+      if (provider !== 'workbuddy') {
+        toast('登录回调无效，请重新登录', 'warn');
+        return null;
+      }
+      if (typeof cloud.auth.handleWorkBuddyCallback !== 'function') {
+        toast('登录组件暂不支持该方式，请刷新重试', 'warn');
+        return null;
+      }
+      var cb = await cloud.auth.handleWorkBuddyCallback();
+      if (cb.error) {
+        toast(cb.error.message || '登录失败，请重试', 'warn');
+        return null;
+      }
+      ['code', 'state', 'provider'].forEach(function (k) { url.searchParams.delete(k); });
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+      return cb.data || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function startWorkBuddyLogin() {
+    if (!cloud) {
+      toast('云同步组件未加载，请联网后重试', 'warn');
+      return;
+    }
+    try {
+      var back = new URL(location.href);
+      back.pathname = '/';
+      ['code', 'state', 'provider'].forEach(function (k) { back.searchParams.delete(k); });
+      var res = await cloud.auth.signInWithOAuth({
+        provider: 'workbuddy',
+        redirectTo: back.toString()
+      });
+      if (res.error) {
+        toast(res.error.message || '登录失败，请重试', 'warn');
+        return;
+      }
+      location.assign(res.data.url);
+    } catch (e) {
+      toast('登录失败，请重试', 'warn');
+    }
+  }
+
+  async function signOutCloud() {
+    if (!cloud) return;
+    try {
+      await cloud.auth.signOut();
+      cloudUser = null;
+      updateSyncUI('登录');
+      toast('已退出云同步，进度仍保存在本机', 'good');
+    } catch (e) {
+      toast('退出登录失败，请重试', 'warn');
+    }
+  }
+
+  function bindSyncButton() {
+    var btn = $('syncBtn');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      if (cloudUser) {
+        if (window.confirm('退出云同步登录？本机进度仍会保留。')) signOutCloud();
+      } else {
+        startWorkBuddyLogin();
+      }
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden' && cloudTimer) {
+        clearTimeout(cloudTimer);
+        cloudTimer = null;
+        pushCloud();
+      }
+    });
+    window.addEventListener('pagehide', function () {
+      if (cloudTimer) {
+        clearTimeout(cloudTimer);
+        cloudTimer = null;
+        pushCloud();
+      }
+    });
   }
 
   /* ---------- 题库查询 ---------- */
@@ -693,9 +895,38 @@
   });
 
   /* ---------- 启动 ---------- */
+  initCloud();
+  bindSyncButton();
+  updateSyncUI();
+  var authReady = restoreAuth();
+
   ensureDaily();
   renderChrome();
   renderView();
+
+  authReady.then(function (session) {
+    if (session && session.user) {
+      cloudUser = session.user;
+      updateSyncUI('已同步');
+      pullCloud();
+    } else {
+      cloudUser = null;
+      updateSyncUI();
+    }
+  });
+
+  if (cloud && cloud.auth && typeof cloud.auth.onAuthStateChange === 'function') {
+    cloud.auth.onAuthStateChange(function (event, session) {
+      if (event === 'SIGNED_OUT') {
+        cloudUser = null;
+        updateSyncUI();
+      } else if (session && session.user && !cloudUser) {
+        cloudUser = session.user;
+        updateSyncUI('已同步');
+        pullCloud();
+      }
+    });
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
