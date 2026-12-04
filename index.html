@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小升初学习工作台</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- SVG 图标精灵 -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-math" viewBox="0 0 24 24"><path d="M4 4h16v16H4z M8 9h3 M9.5 7.5v3 M14 8.5h3 M14 13h3 M15.5 11.5v3 M7.5 15.5h2.5 M7.5 18h2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-chinese" viewBox="0 0 24 24"><path d="M4 5.5h16 M12 3v18 M6 10c2 0 4 1 6 3 M18 10c-2 0-4 1-6 3 M7 20h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-english" viewBox="0 0 24 24"><path d="M3 5.5h8v13H3z M13 8.5h8v10h-8z M6 9.5h2 M6 13h2 M16 12h2 M16 15h2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-grad" viewBox="0 0 24 24"><path d="m2 8 10-4 10 4-10 4z M6 10v5c0 2 12 2 12 0v-5 M22 8v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="m4 20 4.5-1 10-10-3.5-3.5-10 10z M14.5 6.5l3 3 M3 21h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6 M10 3v6L4 20a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1l-6-11V3 M7 15h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-wrong" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z M9 8l6 6 M15 8l-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><path d="M3 10h18v11H3z M2 7h20v3H2z M12 7v14 M12 7C9 7 7 6 7 4.5S9 3 10 4c1.2 1.2 2 3 2 3z M12 7c3 0 5-1 5-2.5S15 3 14 4c-1.2 1.2-2 3-2 3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pet" viewBox="0 0 24 24"><circle cx="7" cy="8" r="2"/><circle cx="17" cy="8" r="2"/><circle cx="4.5" cy="13" r="1.8"/><circle cx="19.5" cy="13" r="1.8"/><path d="M12 11c3.5 0 6 3.2 6 5.7 0 2-1.7 3.3-3.6 3.3-1 0-1.7-.5-2.4-.5s-1.4.5-2.4.5C7.7 20 6 18.7 6 16.7 6 14.2 8.5 11 12 11z" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 3v4 M17 3v4 M3 10h18 M8 14h3 M8 17h3 M14 14h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.2 6.5 20.2l1-6.2L3 9.6l6.2-.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-fire" viewBox="0 0 24 24"><path d="M12 22c4 0 7-2.7 7-6.5 0-4.5-4-6.5-4-11-3 1.5-4 4-4 6-1-1-2-2-2-4-2 2-4 4.7-4 9C5 19.3 8 22 12 22z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 7v10 M9 10h4.5a1.5 1.5 0 0 1 0 3H9 M9 13h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.7 M20 5v6h-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0z M7 5H4v2a4 4 0 0 0 4 4 M17 5h3v2a4 4 0 0 1-4 4 M9 20h6 M12 14v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16 M7 17V9 M12 17V5 M17 17v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">学</div>
+        <div class="brand-text">
+          <strong>小升初学习工作台</strong>
+          <span>天津教材 · 六年级</span>
+        </div>
+      </div>
+
+      <div class="profile-mini">
+        <div class="avatar">🐣</div>
+        <div class="profile-info">
+          <span class="profile-name">小小学习家</span>
+          <span class="profile-sub">Lv.<b id="sideLevel">1</b> · 坚持 <b id="sideStreak">0</b> 天</span>
+        </div>
+        <div class="points-pill"><svg class="icon"><use href="#i-coin"/></svg><b id="sidePoints">0</b></div>
+      </div>
+
+      <nav class="nav" id="nav">
+        <div class="nav-group">
+          <div class="nav-title">学习专区</div>
+          <button class="nav-item active" data-view="dashboard"><svg class="icon"><use href="#i-home"/></svg><span>今日总览</span></button>
+          <button class="nav-item" data-view="math"><svg class="icon"><use href="#i-math"/></svg><span>数学</span></button>
+          <button class="nav-item" data-view="chinese"><svg class="icon"><use href="#i-chinese"/></svg><span>语文</span></button>
+          <button class="nav-item" data-view="english"><svg class="icon"><use href="#i-english"/></svg><span>英语</span></button>
+          <button class="nav-item" data-view="shengchu"><svg class="icon"><use href="#i-grad"/></svg><span>小升初</span></button>
+          <button class="nav-item" data-view="composition"><svg class="icon"><use href="#i-pen"/></svg><span>作文专项</span></button>
+          <button class="nav-item" data-view="science"><svg class="icon"><use href="#i-flask"/></svg><span>科普天地</span></button>
+        </div>
+        <div class="nav-group">
+          <div class="nav-title">辅助功能</div>
+          <button class="nav-item" data-view="wrong"><svg class="icon"><use href="#i-wrong"/></svg><span>错题本</span><em class="badge" id="wrongBadge">0</em></button>
+          <button class="nav-item" data-view="rewards"><svg class="icon"><use href="#i-gift"/></svg><span>奖励中心</span></button>
+          <button class="nav-item" data-view="pet"><svg class="icon"><use href="#i-pet"/></svg><span>宠物中心</span></button>
+          <button class="nav-item" data-view="calendar"><svg class="icon"><use href="#i-calendar"/></svg><span>打卡日历</span></button>
+        </div>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="foot-line">教材：人教版 · 统编版 · 精通版</div>
+        <div class="foot-line">进度自动保存在本机</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <div class="crumb" id="crumb">学习专区 / 今日总览</div>
+          <h1 id="pageTitle">今日总览</h1>
+        </div>
+        <div class="top-actions">
+          <div class="top-chip"><svg class="icon"><use href="#i-fire"/></svg><b id="topStreak">0</b> 天连续</div>
+          <div class="top-chip accent"><svg class="icon"><use href="#i-coin"/></svg><b id="topPoints">0</b> 积分</div>
+          <div class="today" id="todayText">—</div>
+        </div>
+      </header>
+
+      <div class="content" id="content"></div>
+    </main>
+  </div>
+
+  <!-- 答题弹层 -->
+  <div class="overlay" id="quizOverlay" hidden>
+    <div class="quiz-modal">
+      <div class="quiz-head">
+        <div>
+          <div class="quiz-kicker" id="quizKicker">单元闯关</div>
+          <h2 id="quizTitle">第一单元 确定位置</h2>
+        </div>
+        <button class="icon-btn" id="quizClose" title="退出"><svg class="icon"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="quiz-progress"><div class="quiz-progress-bar" id="quizProgressBar"></div></div>
+      <div class="quiz-meta">
+        <span id="quizIndex">第 1 / 10 题</span>
+        <span id="quizScore">答对 0 题</span>
+      </div>
+      <div class="quiz-body" id="quizBody"></div>
+      <div class="quiz-foot" id="quizFoot"></div>
+    </div>
+  </div>
+
+  <!-- 结果弹层 -->
+  <div class="overlay" id="resultOverlay" hidden>
+    <div class="result-modal" id="resultModal"></div>
+  </div>
+
+  <!-- 轻提示 -->
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="data/bank.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
