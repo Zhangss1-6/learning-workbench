@@ -1,9 +1,10 @@
-var CACHE = 'xuexi-workbench-v2';
+var CACHE = 'xuexi-workbench-v3';
 var ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './cloud-config.js',
   './data/bank.js',
   './manifest.webmanifest',
   './icon-192.png',
