@@ -80,7 +80,7 @@
 
       <div class="sidebar-foot">
         <div class="foot-line">教材：人教版 · 统编版 · 精通版</div>
-        <div class="foot-line">进度自动保存在本机</div>
+        <div class="foot-line" id="syncFoot">登录后可跨设备同步</div>
       </div>
     </aside>
 
@@ -91,8 +91,9 @@
           <h1 id="pageTitle">今日总览</h1>
         </div>
         <div class="top-actions">
-          <div class="top-chip"><svg class="icon"><use href="#i-fire"/></svg><b id="topStreak">0</b> 天连续</div>
-          <div class="top-chip accent"><svg class="icon"><use href="#i-coin"/></svg><b id="topPoints">0</b> 积分</div>
+          <button class="sync-btn" id="syncBtn" type="button" title="使用 WorkBuddy 账号登录并同步进度">登录</button>
+          <div class="top-chip"><svg class="icon"><use href="#i-fire"/></svg><b id="topStreak">0</b><span class="chip-label"> 天连续</span></div>
+          <div class="top-chip accent"><svg class="icon"><use href="#i-coin"/></svg><b id="topPoints">0</b><span class="chip-label"> 积分</span></div>
           <div class="today" id="todayText">—</div>
         </div>
       </header>
@@ -129,6 +130,8 @@
   <!-- 轻提示 -->
   <div class="toast-wrap" id="toastWrap"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+  <script src="cloud-config.js"></script>
   <script src="data/bank.js"></script>
   <script src="app.js"></script>
 </body>
